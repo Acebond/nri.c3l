@@ -1,0 +1,11 @@
+__pycache__/
+.venv/
+build/
+*.obj
+*.o
+*.pdb
+*.exe
+*.dll
+*.lib
+*.so
+*.dylib
