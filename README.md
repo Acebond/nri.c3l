@@ -9,12 +9,43 @@ Generated from [NRI v193, revision `616b90dd`](https://github.com/NVIDIA-RTX/NRI
 | [NRIDescs.h](src/descs.c3) | Handles, descriptors, unions, enums, flags and constants |
 | [NRI.h](src/nri.c3) | All 112 core function pointers, interface lookup and annotations |
 | [NRIDeviceCreation.h](src/device_creation.c3) | Adapter enumeration, callbacks, device creation, diagnostics and destruction |
+| [NRIHelper.h](src/helper.c3) | Uploads, video memory queries, format conversions and pipeline layout utilities |
+| [NRISwapChain.h](src/swap_chain.c3) | Native window descriptors, swap chains, presentation, HDR metadata, display queries and timings |
 
-Other extensions, including swap chains and native backend wrappers, are outside this release. The bindings require a 64-bit target. Tested on Windows x64 with C3 0.8.7 and the NONE backend.
+The bindings require a 64-bit target. Tested on Windows x64 with C3 0.8.7, NONE, D3D11, D3D12 and Vulkan.
+
+## Run the triangle
+
+The [C3 triangle](examples/triangle/triangle.c3) runs on **D3D11, D3D12 and Vulkan** from one executable. It opens a fixed 960 × 640 window with `std::gfx`, uploads vertices with `HelperInterface` and presents through `SwapChainInterface` with NRI validation, vsync and one frame in flight. Press Escape or close the window to exit.
+
+![C3 triangle rendered with NRI on D3D11](examples/triangle/triangle.png)
+
+On Windows x64, install C3, Python 3.10+, Visual Studio with C++ and CMake tools, the Windows SDK with `fxc.exe` and the Vulkan SDK with SPIR-V capable `dxc.exe`. Put the matching NRI source checkout in `../NRI` or supply `--nri PATH`. The first build downloads NRI's pinned Vulkan headers, memory allocators and D3D12 Agility SDK.
+
+Build once from the repository root, then select the API at launch.
+
+```powershell
+python examples/triangle/build.py
+cd examples/triangle/build
+./triangle.exe --api vulkan
+./triangle.exe --api d3d12
+./triangle.exe --api d3d11
+```
+
+D3D11 is the default. API names are case-insensitive and `vk` is an alias for `vulkan`. Use `--help` for usage. Append `--verify` to read back four frames, check the background and three interpolated colors in each, and exit automatically.
+
+The [build script](examples/triangle/build.py) also accepts `--api` with `--run` or `--verify`. For example, from the repository root
+
+```powershell
+python examples/triangle/build.py --run --api vulkan
+python examples/triangle/build.py --verify --api d3d12
+```
+
+The build embeds DXBC, DXIL and SPIR-V compiled from the same [HLSL source](examples/triangle/triangle.hlsl). Keep `NRI.dll` and the `AgilitySDK` directory alongside `triangle.exe`. Running Vulkan requires a Vulkan-capable graphics driver.
 
 ## Use in a C3 application
 
-Clone the package into your project's library directory. The generated sources are included. Python and libclang are only needed for regeneration and tests.
+Clone the package into your project's library directory. The generated sources are included. Applications can use the package without Python or libclang.
 
 ```sh
 git clone https://github.com/Acebond/nri.c3l.git lib/nri.c3l
@@ -59,7 +90,7 @@ Copy-Item native/NRI.dll .
 - Import `nri`. Drop the `Nri` prefix from types and use snake_case for functions and fields. For example, `NriDeviceCreationDesc.graphicsAPI` becomes `nri::DeviceCreationDesc.graphics_api`.
 - Pass handles as typed pointers. Pass the address of the pointer for output handles. Treat pointers returned by descriptor getters as borrowed, read-only NRI data.
 - Use typed constants such as `nri::SUCCESS`, `nri::QUEUE_TYPE_GRAPHICS` and `nri::BUFFER_USAGE_BITS_VERTEX`. Flags of the same type combine with `|`. Only zero means success.
-- `nri::get_core_interface` supplies the name and size for `nri::get_interface`. Keep the table with its device.
+- `nri::get_core_interface`, `nri::get_helper_interface` and `nri::get_swap_chain_interface` supply the name and size for `nri::get_interface`. Keep each table with its device.
 - C++ default arguments are explicit in C3. Use `nri::GRAPHICS_API_ALL` to enumerate all backends. For the C heap shorthand macros used by `create_placed_buffer` and `create_placed_texture`, pass `null` for memory and an offset of 0 (device), 1 (device upload), 2 (host upload) or 3 (host readback).
 
 ## Regenerate and test
@@ -71,7 +102,7 @@ python -m pip install -r requirements.txt
 python tests/run.py ../NRI
 ```
 
-The [test runner](tests/run.py) checks for stale generated sources, compares C3 sizes, alignments, member offsets and enum values with libclang, builds a temporary NONE-only NRI library and runs the [smoke test](tests/smoke.c3). It exercises automatic and explicit adapter selection, device and buffer lifetimes, queue access and a deliberate unknown-interface error to check both callbacks. NRI bypasses its validation layer on NONE.
+The [test runner](tests/run.py) checks for stale generated sources, compares C3 sizes, alignments, member offsets and enum values with libclang, builds a temporary NONE-only NRI library and runs the [smoke test](tests/smoke.c3). It exercises adapter selection, device and buffer lifetimes, queue access, helper functions, windowless swap chain acquisition and presentation, and a deliberate unknown-interface error to check both callbacks. NRI bypasses its validation layer on NONE. The triangle's `--verify` mode tests actual rendering on a Windows desktop.
 
 After updating NRI, regenerate the declarations, review the diff and run the tests again.
 

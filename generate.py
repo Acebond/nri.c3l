@@ -14,8 +14,12 @@ HEADERS = {
     "NRIDescs.h": "descs.c3",
     "NRI.h": "nri.c3",
     "NRIDeviceCreation.h": "device_creation.c3",
+    "NRIHelper.h": "helper.c3",
+    "NRISwapChain.h": "swap_chain.c3",
 }
-SOURCE = '#include "NRI.h"\n#include "Extensions/NRIDeviceCreation.h"\n'
+SOURCE = '#include "NRI.h"\n' + "".join(
+    f'#include "Extensions/{name}"\n' for name in HEADERS if name not in ("NRI.h", "NRIDescs.h")
+)
 PRIMITIVES = {
     "void": "void", "_Bool": "bool", "bool": "bool", "char": "char",
     "int8_t": "ichar", "uint8_t": "char", "int16_t": "short", "uint16_t": "ushort",
@@ -129,7 +133,7 @@ def generate(cursors):
             if c.is_definition():
                 lines.append("")
                 lines.extend(record(c, type_name(c.spelling), tests))
-            elif c.get_definition() is None:
+            elif c.get_definition() is None and c == c.canonical:
                 lines.append(f"typedef {type_name(c.spelling)} = void;")
         elif c.kind == K.TYPEDEF_DECL:
             t = c.underlying_typedef_type
@@ -156,7 +160,9 @@ def generate(cursors):
             if init.kind == K.CSTYLE_CAST_EXPR:
                 init = list(init.get_children())[-1]
             literal = "".join(t.spelling for t in init.get_tokens())
-            if not literal.isdecimal():
+            if literal == "(-1)" and c.type.get_canonical().kind in (T.UCHAR, T.USHORT, T.UINT, T.ULONG, T.ULONGLONG):
+                literal = str((1 << (8 * c.type.get_size())) - 1)
+            elif not literal.isdecimal():
                 raise ValueError(f"Unsupported constant {c.spelling}")
             typ = c3_type(c.type)
             lines.append(f"const {typ} {c.spelling[4:]} = ({typ}){literal};")
