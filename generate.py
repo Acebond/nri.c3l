@@ -16,6 +16,10 @@ HEADERS = {
     "NRIDeviceCreation.h": "device_creation.c3",
     "NRIHelper.h": "helper.c3",
     "NRISwapChain.h": "swap_chain.c3",
+    "NRIDescriptorHeap.h": "descriptor_heap.c3",
+    "NRIStreamer.h": "streamer.c3",
+    "NRILoader.h": "loader.c3",
+    "NRISparse.h": "sparse.c3",
 }
 SOURCE = '#include "NRI.h"\n' + "".join(
     f'#include "Extensions/{name}"\n' for name in HEADERS if name not in ("NRI.h", "NRIDescs.h")

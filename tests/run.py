@@ -17,6 +17,7 @@ def build_none(nri, work):
         "-DCMAKE_BUILD_TYPE=Release",
         "-DNRI_STATIC_LIBRARY=OFF",
         "-DNRI_ENABLE_NONE_SUPPORT=ON",
+        "-DNRI_ENABLE_LOADER_EXTENSION=ON",
         "-DNRI_ENABLE_VALIDATION_SUPPORT=OFF",
         "-DNRI_ENABLE_NVTX_SUPPORT=OFF",
     ]
@@ -42,7 +43,7 @@ def main():
         print(f"Passed {abi.read_text().count('$assert')} C3 ABI assertions", flush=True)
 
         build_none(nri, work)
-        subprocess.run(["c3c", "compile", ROOT / "tests/smoke.c3", *package, "-L", work,
+        subprocess.run(["c3c", "compile", ROOT / "tests/smoke.c3", ROOT / "tests/extensions.c3", *package, "-L", work,
                         "-o", "smoke"], check=True, cwd=work)
         env = os.environ.copy()
         if sys.platform != "win32":

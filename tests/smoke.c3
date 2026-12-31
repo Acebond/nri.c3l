@@ -134,6 +134,7 @@ fn bool exercise(nri::AdapterDesc* adapter)
     if (fitted.descriptor_set_num != 0 || fitted.root_constant_size != 16 || !fitted.use_descriptor_heap) return false;
 
     if (!test_swap_chain(&api, device, queue)) return false;
+    if (!test_extensions(&api, device, queue, buffer)) return false;
     if (!succeeded(api.queue_wait_idle(queue), "queue wait idle")) return false;
     if (!succeeded(api.device_wait_idle(device), "device wait idle")) return false;
     if (state.errors || state.aborts) return false;
@@ -165,5 +166,6 @@ fn int main()
         return 1;
     }
     io::printfn("NRI v%d NONE passed with automatic and explicit adapter selection", nri::VERSION);
+    io::printn("Verified Core, Helper, SwapChain, DescriptorHeap, Streamer, Loader and Sparse");
     return 0;
 }

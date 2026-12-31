@@ -11,6 +11,10 @@ Generated from [NRI v193, revision `616b90dd`](https://github.com/NVIDIA-RTX/NRI
 | [NRIDeviceCreation.h](src/device_creation.c3) | Adapter enumeration, callbacks, device creation, diagnostics and destruction |
 | [NRIHelper.h](src/helper.c3) | Uploads, video memory queries, format conversions and pipeline layout utilities |
 | [NRISwapChain.h](src/swap_chain.c3) | Native window descriptors, swap chains, presentation, HDR metadata, display queries and timings |
+| [NRIDescriptorHeap.h](src/descriptor_heap.c3) | Descriptor heap creation, resource and sampler writes, and command buffer binding |
+| [NRIStreamer.h](src/streamer.c3) | Constant and host data streaming, buffer and texture uploads, and copy batches |
+| [NRILoader.h](src/loader.c3) | File and memory requests, decompression, batch status, cancellation and texture data layouts |
+| [NRISparse.h](src/sparse.c3) | Sparse buffers and textures, tile requirements and queue memory bindings |
 
 The bindings require a 64-bit target. Tested on Windows x64 with C3 0.8.7, NONE, D3D11, D3D12 and Vulkan.
 
@@ -90,19 +94,22 @@ Copy-Item native/NRI.dll .
 - Import `nri`. Drop the `Nri` prefix from types and use snake_case for functions and fields. For example, `NriDeviceCreationDesc.graphicsAPI` becomes `nri::DeviceCreationDesc.graphics_api`.
 - Pass handles as typed pointers. Pass the address of the pointer for output handles. Treat pointers returned by descriptor getters as borrowed, read-only NRI data.
 - Use typed constants such as `nri::SUCCESS`, `nri::QUEUE_TYPE_GRAPHICS` and `nri::BUFFER_USAGE_BITS_VERTEX`. Flags of the same type combine with `|`. Only zero means success.
-- `nri::get_core_interface`, `nri::get_helper_interface` and `nri::get_swap_chain_interface` supply the name and size for `nri::get_interface`. Keep each table with its device.
+- The [typed interface helpers](src/helpers.c3) supply the name and size for `nri::get_interface`. For example, pass a device and the address of a `nri::StreamerInterface` to `nri::get_streamer_interface`. Check the result before using the table and keep it with its device.
+- Check `DeviceDesc.features.descriptor_heap`, `DeviceDesc.features.loader` and `DeviceDesc.tiers.sparse_resources` for device support. To use `LoaderInterface`, configure native NRI with `-DNRI_ENABLE_LOADER_EXTENSION=ON` (off by default). The standalone `nri::get_loader_texture_data_layout` function is available in either build.
 - C++ default arguments are explicit in C3. Use `nri::GRAPHICS_API_ALL` to enumerate all backends. For the C heap shorthand macros used by `create_placed_buffer` and `create_placed_texture`, pass `null` for memory and an offset of 0 (device), 1 (device upload), 2 (host upload) or 3 (host readback).
 
 ## Regenerate and test
 
-Use Python 3.10+, Clang, CMake, a C++17 toolchain and `c3c` on PATH. From this repository, with the matching NRI checkout in `../NRI`, run the following in a Python virtual environment.
+Use Python 3.10+, Clang, CMake, C and C++17 compilers and `c3c` on PATH. The NONE test build enables Loader, so CMake needs network access to fetch dependencies including ShaderMake and GDeflate on the first build. From this repository, with the matching NRI checkout in `../NRI`, run the following in a Python virtual environment.
 
 ```sh
 python -m pip install -r requirements.txt
 python tests/run.py ../NRI
 ```
 
-The [test runner](tests/run.py) checks for stale generated sources, compares C3 sizes, alignments, member offsets and enum values with libclang, builds a temporary NONE-only NRI library and runs the [smoke test](tests/smoke.c3). It exercises adapter selection, device and buffer lifetimes, queue access, helper functions, windowless swap chain acquisition and presentation, and a deliberate unknown-interface error to check both callbacks. NRI bypasses its validation layer on NONE. The triangle's `--verify` mode tests actual rendering on a Windows desktop.
+The [test runner](tests/run.py) checks for stale generated sources, compares C3 sizes, alignments, member offsets and enum values with libclang, builds a temporary NONE-only NRI library and runs the [smoke test](tests/smoke.c3). It exercises adapter selection, device and buffer lifetimes, queue access, helper functions, windowless swap chain acquisition and presentation, and a deliberate unknown-interface error to check both callbacks.
+
+The [extension tests](tests/extensions.c3) call all 34 functions across DescriptorHeap, Streamer, Loader and Sparse. NONE uses stub implementations and bypasses validation, so these tests check dispatch and return values without performing file I/O, decompression or GPU work. The standalone Loader layout test checks actual row pitches, mip offsets and total byte size. The triangle's `--verify` mode tests rendering on a Windows desktop.
 
 After updating NRI, regenerate the declarations, review the diff and run the tests again.
 

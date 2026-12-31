@@ -14,3 +14,23 @@ fn Result get_swap_chain_interface(Device* device, SwapChainInterface* table)
 {
     return get_interface(device, "SwapChainInterface", SwapChainInterface::size, table);
 }
+
+fn Result get_descriptor_heap_interface(Device* device, DescriptorHeapInterface* table)
+{
+    return get_interface(device, "DescriptorHeapInterface", DescriptorHeapInterface::size, table);
+}
+
+fn Result get_streamer_interface(Device* device, StreamerInterface* table)
+{
+    return get_interface(device, "StreamerInterface", StreamerInterface::size, table);
+}
+
+fn Result get_loader_interface(Device* device, LoaderInterface* table)
+{
+    return get_interface(device, "LoaderInterface", LoaderInterface::size, table);
+}
+
+fn Result get_sparse_interface(Device* device, SparseInterface* table)
+{
+    return get_interface(device, "SparseInterface", SparseInterface::size, table);
+}
