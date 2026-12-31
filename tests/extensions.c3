@@ -167,6 +167,18 @@ fn bool test_sparse(nri::CoreInterface* api, nri::Device* device, nri::Queue* qu
     return succeeded(api.queue_wait_idle(queue), "wait for sparse bindings");
 }
 
+fn bool test_mesh_shader(nri::CoreInterface* api, nri::Device* device, nri::CommandBuffer* cmd, nri::Buffer* args)
+{
+    nri::MeshShaderInterface mesh;
+    if (!succeeded(nri::get_mesh_shader_interface(device, &mesh), "get MeshShaderInterface")) return false;
+
+    nri::DrawMeshTasksDesc draw = { .x = 2, .y = 1, .z = 1 };
+    if (!succeeded(api.begin_command_buffer(cmd, null), "begin mesh commands")) return false;
+    mesh.cmd_draw_mesh_tasks(cmd, &draw);
+    mesh.cmd_draw_mesh_tasks_indirect(cmd, args, 0, 1, nri::DrawMeshTasksDesc::size, null, 0);
+    return succeeded(api.end_command_buffer(cmd), "end mesh commands");
+}
+
 fn bool test_extensions(nri::CoreInterface* api, nri::Device* device, nri::Queue* queue, nri::Buffer* buffer)
 {
     nri::DeviceDesc* info = api.get_device_desc(device);
@@ -194,5 +206,22 @@ fn bool test_extensions(nri::CoreInterface* api, nri::Device* device, nri::Queue
     api.reset_command_allocator(allocator);
     if (!test_streamer(api, device, cmd, buffer, texture)) return false;
     if (!test_loader(device, queue)) return false;
-    return test_sparse(api, device, queue);
+    if (!test_sparse(api, device, queue)) return false;
+
+    if (!info.features.mesh_shader || info.tiers.ray_tracing < 3 || !info.features.get_memory_desc2)
+    {
+        io::printn("Expected mesh shaders, ray tracing with micromaps and memory queries on NONE");
+        return false;
+    }
+    nri::BufferDesc args_desc = {
+        .size = 4096, .usage = nri::BUFFER_USAGE_BITS_ARGUMENT | nri::BUFFER_USAGE_BITS_SHADER_BINDING_TABLE
+            | nri::BUFFER_USAGE_BITS_ACCELERATION_STRUCTURE_BUILD_INPUT | nri::BUFFER_USAGE_BITS_MICROMAP_BUILD_INPUT
+    };
+    nri::Buffer* args;
+    if (!succeeded(api.create_committed_buffer(device, nri::MEMORY_LOCATION_DEVICE, 0, &args_desc, &args), "create inputs")) return false;
+    defer api.destroy_buffer(args);
+    api.reset_command_allocator(allocator);
+    if (!test_mesh_shader(api, device, cmd, args)) return false;
+    api.reset_command_allocator(allocator);
+    return test_ray_tracing(api, device, cmd, args);
 }

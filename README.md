@@ -15,6 +15,8 @@ Generated from [NRI v193, revision `616b90dd`](https://github.com/NVIDIA-RTX/NRI
 | [NRIStreamer.h](src/streamer.c3) | Constant and host data streaming, buffer and texture uploads, and copy batches |
 | [NRILoader.h](src/loader.c3) | File and memory requests, decompression, batch status, cancellation and texture data layouts |
 | [NRISparse.h](src/sparse.c3) | Sparse buffers and textures, tile requirements and queue memory bindings |
+| [NRIMeshShader.h](src/mesh_shader.c3) | Direct and indirect mesh task draws |
+| [NRIRayTracing.h](src/ray_tracing.c3) | Ray tracing pipelines, shader binding tables, acceleration structures, opacity micromaps and ray dispatch |
 
 The bindings require a 64-bit target. Tested on Windows x64 with C3 0.8.7, NONE, D3D11, D3D12 and Vulkan.
 
@@ -96,6 +98,8 @@ Copy-Item native/NRI.dll .
 - Use typed constants such as `nri::SUCCESS`, `nri::QUEUE_TYPE_GRAPHICS` and `nri::BUFFER_USAGE_BITS_VERTEX`. Flags of the same type combine with `|`. Only zero means success.
 - The [typed interface helpers](src/helpers.c3) supply the name and size for `nri::get_interface`. For example, pass a device and the address of a `nri::StreamerInterface` to `nri::get_streamer_interface`. Check the result before using the table and keep it with its device.
 - Check `DeviceDesc.features.descriptor_heap`, `DeviceDesc.features.loader` and `DeviceDesc.tiers.sparse_resources` for device support. To use `LoaderInterface`, configure native NRI with `-DNRI_ENABLE_LOADER_EXTENSION=ON` (off by default). The standalone `nri::get_loader_texture_data_layout` function is available in either build.
+- Check `DeviceDesc.features.mesh_shader` before calling `nri::get_mesh_shader_interface`. For `nri::get_ray_tracing_interface`, check `DeviceDesc.tiers.ray_tracing`. Tier 1 supports acceleration structures and ray tracing pipelines, tier 2 adds ray queries and indirect dispatch, and tier 3 adds opacity micromaps.
+- Access `BottomLevelGeometryDesc.triangles` or `.aabbs` directly. Use `nri::HAS_BUFFER` only to indicate buffer presence during acceleration structure creation. Supply real buffers for build commands. The four packed fields of `TopLevelInstance` are accessible by name, including `instance_id` and `flags`.
 - C++ default arguments are explicit in C3. Use `nri::GRAPHICS_API_ALL` to enumerate all backends. For the C heap shorthand macros used by `create_placed_buffer` and `create_placed_texture`, pass `null` for memory and an offset of 0 (device), 1 (device upload), 2 (host upload) or 3 (host readback).
 
 ## Regenerate and test
@@ -109,7 +113,7 @@ python tests/run.py ../NRI
 
 The [test runner](tests/run.py) checks for stale generated sources, compares C3 sizes, alignments, member offsets and enum values with libclang, builds a temporary NONE-only NRI library and runs the [smoke test](tests/smoke.c3). It exercises adapter selection, device and buffer lifetimes, queue access, helper functions, windowless swap chain acquisition and presentation, and a deliberate unknown-interface error to check both callbacks.
 
-The [extension tests](tests/extensions.c3) call all 34 functions across DescriptorHeap, Streamer, Loader and Sparse. NONE uses stub implementations and bypasses validation, so these tests check dispatch and return values without performing file I/O, decompression or GPU work. The standalone Loader layout test checks actual row pitches, mip offsets and total byte size. The triangle's `--verify` mode tests rendering on a Windows desktop.
+The [extension tests](tests/extensions.c3) and [ray tracing tests](tests/ray_tracing.c3) call all 66 functions across DescriptorHeap, Streamer, Loader, Sparse, MeshShader and RayTracing. NONE uses stub implementations and bypasses validation, so these tests check dispatch and return values without performing file I/O, decompression or GPU work. Separate checks verify the packed words of `TopLevelInstance` and the Loader's row pitches, mip offsets and total byte size. The triangle's `--verify` mode tests rendering on a Windows desktop.
 
 After updating NRI, regenerate the declarations, review the diff and run the tests again.
 

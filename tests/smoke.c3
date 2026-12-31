@@ -166,6 +166,6 @@ fn int main()
         return 1;
     }
     io::printfn("NRI v%d NONE passed with automatic and explicit adapter selection", nri::VERSION);
-    io::printn("Verified Core, Helper, SwapChain, DescriptorHeap, Streamer, Loader and Sparse");
+    io::printn("Verified Core, Helper, SwapChain, DescriptorHeap, Streamer, Loader, Sparse, MeshShader and RayTracing");
     return 0;
 }

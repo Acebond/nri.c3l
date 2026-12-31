@@ -20,6 +20,8 @@ HEADERS = {
     "NRIStreamer.h": "streamer.c3",
     "NRILoader.h": "loader.c3",
     "NRISparse.h": "sparse.c3",
+    "NRIMeshShader.h": "mesh_shader.c3",
+    "NRIRayTracing.h": "ray_tracing.c3",
 }
 SOURCE = '#include "NRI.h"\n' + "".join(
     f'#include "Extensions/{name}"\n' for name in HEADERS if name not in ("NRI.h", "NRIDescs.h")
@@ -90,17 +92,50 @@ def parse(include):
             and c.kind not in (K.MACRO_INSTANTIATION, K.INCLUSION_DIRECTIVE)]
 
 
+def bitfield_word(first, remaining, name):
+    """Map a complete word of adjacent NRI bit fields to an inline C3 bitstruct."""
+    lines = ["    bitstruct : uint", "    {"]
+    base = first.get_field_offsetof()
+    field = first
+    start = 0
+    while start < 32:
+        if (not field or not field.is_bitfield() or not field.spelling or base % 32
+                or field.type.get_canonical().kind != T.UINT or field.get_field_offsetof() != base + start):
+            raise ValueError(f"Unsupported bit field layout in {name}.{first.spelling}")
+        end = start + field.get_bitfield_width()
+        if end > 32:
+            raise ValueError(f"Bit field crosses word boundary in {name}.{field.spelling}")
+        lines.append(f"        {c3_type(field.type)} {snake(field.spelling)} : {start}..{end - 1};")
+        start = end
+        if start < 32:
+            field = next(remaining, None)
+    return lines + ["    }"]
+
+
 def record(cursor, name, tests):
     """Give nested, unnamed C records stable names derived from the owning field."""
     lines = []
     fields = []
     tests.append(f"$assert {name}::size == {cursor.type.get_size()};")
     tests.append(f"$assert {name}::alignment == {cursor.type.get_align()};")
-    for field in cursor.type.get_fields():
-        if field.is_bitfield() or not field.spelling:
+    members = iter(cursor.type.get_fields())
+    for field in members:
+        t = field.type
+        if field.is_bitfield():
+            fields.extend(bitfield_word(field, members, name))
+            continue
+        # libclang gives anonymous union fields a synthetic spelling containing the source path.
+        if field.is_anonymous() and not field.spelling.isidentifier() and t.get_declaration().kind == K.UNION_DECL:
+            fields.extend(["    union", "    {"])
+            for arm in t.get_fields():
+                member = snake(arm.spelling)
+                fields.append(f"        {c3_type(arm.type)} {member};")
+                tests.append(f"$assert $reflect({name}.{member}).offset == {cursor.type.get_offset(arm.spelling) // 8};")
+            fields.append("    }")
+            continue
+        if not field.spelling:
             raise ValueError(f"Unsupported field {name}.{field.spelling}")
         member = snake(field.spelling)
-        t = field.type
         if t.kind == T.POINTER and t.get_pointee().kind == T.FUNCTIONPROTO:
             typ = field.spelling + "Fn"
             lines.append(f"alias {typ} = {signature(field, t.get_pointee())};")
@@ -161,7 +196,7 @@ def generate(cursors):
         elif c.kind == K.VAR_DECL:
             # The public static constants are integer literals or pointer sentinels.
             init = list(c.get_children())[-1]
-            if init.kind == K.CSTYLE_CAST_EXPR:
+            while init.kind in (K.UNEXPOSED_EXPR, K.CSTYLE_CAST_EXPR):
                 init = list(init.get_children())[-1]
             literal = "".join(t.spelling for t in init.get_tokens())
             if literal == "(-1)" and c.type.get_canonical().kind in (T.UCHAR, T.USHORT, T.UINT, T.ULONG, T.ULONGLONG):

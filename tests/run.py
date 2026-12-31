@@ -43,8 +43,8 @@ def main():
         print(f"Passed {abi.read_text().count('$assert')} C3 ABI assertions", flush=True)
 
         build_none(nri, work)
-        subprocess.run(["c3c", "compile", ROOT / "tests/smoke.c3", ROOT / "tests/extensions.c3", *package, "-L", work,
-                        "-o", "smoke"], check=True, cwd=work)
+        sources = [ROOT / "tests" / name for name in ("smoke.c3", "extensions.c3", "ray_tracing.c3")]
+        subprocess.run(["c3c", "compile", *sources, *package, "-L", work, "-o", "smoke"], check=True, cwd=work)
         env = os.environ.copy()
         if sys.platform != "win32":
             key = "DYLD_LIBRARY_PATH" if sys.platform == "darwin" else "LD_LIBRARY_PATH"
